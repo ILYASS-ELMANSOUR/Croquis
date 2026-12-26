@@ -3704,6 +3704,7 @@ renderTable();renderCps();refresh();
 (()=>{
 const POLY={bati:['Construction','CONSTRUCTIONS','#d946ef',6],eau:['Bassin / réservoir','PUITS_BASSINS','#06b6d4',4],stock:['Aire de stockage','STOCKAGE','#a16207',34],cour:['Cour / passage','SERVITUDES_PISTES','#9ca3af',8]};
 const LINE={bt:['Ligne BT','RESEAUX_ELEC','#eab308',2,[3,1.5]],mt:['Ligne MT','RESEAUX_ELEC','#f97316',30,[6,2]],piste:['Piste / chemin','SERVITUDES_PISTES','#a16207',34,[4,2]],seguia:['Canalisation / seguia','PUITS_BASSINS','#06b6d4',4],mur:['Mur de clôture','CONSTRUCTIONS','#6b7280',8],serv:['Servitude de passage','SERVITUDES_PISTES','#78716c',34,[2,2]]};
+LINE.sep=['Séparateur --','LIMITES_DASH','#e5e7eb',7];
 const C=(x,y,r)=>({c:[x,y],r}),L=(...a)=>({p:a});
 const star=(n,a,b)=>({p:Array.from({length:2*n+1},(_,i)=>{const t=i*Math.PI/n,r=i%2?b:a;return[r*Math.sin(t),r*Math.cos(t)];})});
 const W='PUITS_BASSINS',E='RESEAUX_ELEC',V='VEGETATION';
@@ -3713,31 +3714,31 @@ bassin:['Bassin circulaire',W,[C(0,0,1),C(0,0,.75)]],chateau:['Château d’eau'
 pbt:['Poteau BT',E,[C(0,0,.6)],'BT'],pmt:['Poteau MT',E,[C(0,0,.8),C(0,0,.35)],'MT'],transfo:['Transformateur',E,[L([-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]),L([.3,1],[-.4,0],[.4,0],[-.3,-1])]],
 arbre:['Arbre / olivier',V,[star(8,1,.75),C(0,0,.15)]],palmier:['Palmier',V,[star(7,1.2,.2)]],verger:['Verger',V,[C(-1,-.6,.8),C(1,-.6,.8),C(0,1,.8)]],
 nord:['Flèche du Nord','HABILLAGE_CARTOUCHE',[star(4,1,.22),L([0,0],[0,1.6])],'N'],borne:['Borne','BORNES',[L([-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5],[-.5,-.5]),C(0,0,.12)]],axe:['Axe de route / piste','SERVITUDES_PISTES',[L([-3,0],[-1,0]),L([-.4,0],[.4,0]),L([1,0],[3,0])]]};
-const ACI={CONSTRUCTIONS:6,PUITS_BASSINS:4,STOCKAGE:34,RESEAUX_ELEC:30,VEGETATION:94,SERVITUDES_PISTES:34,ANNOTATIONS:7,HABILLAGE_CARTOUCHE:7};
+const ACI={RIVERAINS:3,LIMITES_DASH:8,CONSTRUCTIONS:6,PUITS_BASSINS:4,STOCKAGE:34,RESEAUX_ELEC:30,VEGETATION:94,SERVITUDES_PISTES:34,ANNOTATIONS:7,HABILLAGE_CARTOUCHE:7};
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d;}catch(e){return d;}};
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
-const saved=read('geoparcelle_ent',{e:[],l:{}});S.entities=saved.e;S.lbl=saved.l;
+const saved=read('geoparcelle_ent',{e:[],l:{}});S.entities=saved.e;S.lbl=saved.l;S.riv=saved.r||{};S.txt=saved.x||{};
 let tool='sel',sym='puits',sel=null,draft=[],drag=null,hist=[],redo=[];
-const snapshot=()=>JSON.stringify({e:S.entities,l:S.lbl});
+const snapshot=()=>JSON.stringify({e:S.entities,l:S.lbl,r:S.riv,x:S.txt});
 const push=()=>{hist.push(snapshot());if(hist.length>60)hist.shift();redo=[];};
-const save=()=>{write('geoparcelle_ent',{e:S.entities,l:S.lbl});draw();};
-function undo(a,b){if(!a.length)return;b.push(snapshot());const o=JSON.parse(a.pop());S.entities=o.e;S.lbl=o.l;sel=null;props();save();}
+const save=()=>{write('geoparcelle_ent',{e:S.entities,l:S.lbl,r:S.riv,x:S.txt});draw();};
+function undo(a,b){if(!a.length)return;b.push(snapshot());const o=JSON.parse(a.pop());S.entities=o.e;S.lbl=o.l;S.riv=o.r;S.txt=o.x;sel=null;props();save();}
 
 /* primitives en plan métrique : une seule définition pour écran, PDF et DXF */
 function prims(e,P){
   const m=e.pts.map(p=>P.f(...p)),out=[];
   if(e.k==='poly'){const s=POLY[e.t];out.push({p:[...m,m[0]],layer:s[1],col:s[2],hatch:e.t==='bati',fill:e.t!=='bati'});
-    const c=[0,1].map(i=>m.reduce((a,p)=>a+p[i],0)/m.length);if(e.text)out.push({t:e.text,at:c,h:e.size,layer:s[1],col:s[2]});}
+    const c=[0,1].map(i=>m.reduce((a,p)=>a+p[i],0)/m.length);if(e.text)out.push({t:e.text,at:c,h:e.size,rot:e.trot,layer:s[1],col:s[2]});}
   else if(e.k==='line'){const s=LINE[e.t];
-    if(!s[4])out.push({p:m,layer:s[1],col:s[2]});
+    if(!s[4])out.push({p:m,layer:s[1],col:s[2],dash:e.t==='sep'});
     else for(let i=1;i<m.length;i++){const a=m[i-1],b=m[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),q=d=>[a[0]+(b[0]-a[0])*d/l,a[1]+(b[1]-a[1])*d/l];
       for(let d=0;d<l;d+=s[4][0]+s[4][1])out.push({p:[q(d),q(Math.min(l,d+s[4][0]))],layer:s[1],col:s[2]});}
-    if(e.text||e.k==='line'&&(e.t==='bt'||e.t==='mt'))out.push({t:e.text||e.t.toUpperCase(),at:[(m[0][0]+m[1][0])/2,(m[0][1]+m[1][1])/2+e.size*.8],h:e.size,layer:s[1],col:s[2]});}
+    if(e.text||e.k==='line'&&(e.t==='bt'||e.t==='mt'))out.push({rot:e.trot,t:e.text||e.t.toUpperCase(),at:[(m[0][0]+m[1][0])/2,(m[0][1]+m[1][1])/2+e.size*.8],h:e.size,layer:s[1],col:s[2]});}
   else if(e.k==='text')out.push({t:e.text,at:m[0],h:e.size,rot:e.rot,layer:'ANNOTATIONS',col:'#ffffff'});
   else{const s=SYM[e.t],a=e.rot*Math.PI/180,c=Math.cos(a),n=Math.sin(a),r=([x,y])=>[m[0][0]+e.size*(x*c-y*n),m[0][1]+e.size*(x*n+y*c)];
     const col={PUITS_BASSINS:'#06b6d4',RESEAUX_ELEC:'#f59e0b',VEGETATION:'#22a352',BORNES:'#22c55e'}[s[1]]||'#e5e7eb';
     s[2].forEach(q=>out.push(q.c?{c:r(q.c),r:q.r*e.size,layer:s[1],col}:{p:q.p.map(r),layer:s[1],col}));
-    const tx=e.text||s[3];if(tx)out.push({t:tx,at:r(e.t==='nord'?[0,2.3]:[0,-2]),h:e.size,layer:s[1],col});}
+    const tx=e.text||s[3];if(tx)out.push({rot:e.rot,t:tx,at:r(e.t==='nord'?[0,2.3]:[0,-2]),h:e.size,layer:s[1],col});}
   return out;
 }
 function hatch(p,s){ // segments à 45° découpés dans le polygone
@@ -3750,11 +3751,40 @@ function hatch(p,s){ // segments à 45° découpés dans le polygone
 const toM=p=>{const o=origin(geometry()),s=toScene(...p);return[s[0]+o[0],o[1]-s[1]];};
 const toPx=m=>{const o=origin(geometry());return toScreen([m[0]-o[0],o[1]-m[1]]);};
 const crsOf=(m,P)=>[m[0]/P.kx+P.x0,m[1]/P.ky+P.y0];
-function labels(g){ // étiquettes déplaçables : bornes et surface
-  if(!g.n)return[];const at=(k,m)=>{const d=S.lbl[k]||[0,0];return{k,at:[m[0]+d[0],m[1]+d[1]]};};
-  const k=Math.max(...g.m.map(p=>Math.hypot(p[0]-g.cx,p[1]-g.cy)),1)*.06;
-  const out=g.pts.map((p,i)=>{const m=g.m[i],dx=m[0]-g.cx,dy=m[1]-g.cy,l=Math.hypot(dx,dy)||1;return{...at('B'+p.id,[m[0]+dx/l*k,m[1]+dy/l*k]),t:p.n};});
-  if(g.n>2)out.push({...at('S',[g.cx,g.cy]),t:fr(g.area)+' m²'});return out;
+function scaleOf(g){
+  let[w,h]=$('fmt')&&$('fmt').value==='A3'?[297,420]:[210,297];if($('ori')&&$('ori').value==='l')[w,h]=[h,w];
+  const all=[...g.m];S.entities.filter(e=>e.k!=='text'&&e.t!=='sep').forEach(e=>e.pts.forEach(p=>all.push(g.P.f(...p))));
+  const xs=all.map(p=>p[0]),ys=all.map(p=>p[1]),a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys);
+  const need=Math.max((b-a)*1000/(w-90),(d-c)*1000/(h-150));
+  const sc=+($('ech')?.value||0)||[200,500,1000,1500,2000,2500,5000,10000].find(v=>v>=need)||Math.ceil(need/5000)*5000;
+  return{w,h,a,b,c,d,sc,u:sc/1000};
+}
+const inPoly=(p,P)=>P.reduce((r,a,i)=>{const b=P[(i+1)%P.length];return(a[1]>p[1])!==(b[1]>p[1])&&p[0]<a[0]+(p[1]-a[1])*(b[0]-a[0])/(b[1]-a[1])?!r:r;},false);
+const skey=(g,x)=>g.pts[x.a].id+'-'+g.pts[x.b].id;
+function items(g){ // bornes, cotes, riverains, repères : mêmes positions à l'écran, PDF et DXF
+  if(!g.n)return[];const{u}=scaleOf(g),out=[],outDir=g.m.map(()=>[0,0]);
+  const move=(k,m)=>{const d=S.lbl[k]||[0,0];return[m[0]+d[0],m[1]+d[1]];};
+  const txt=(k,t,at,s,layer,rot=0)=>out.push({k,t:S.txt[k]??t,at:move(k,at),s,layer,rot:S.lbl['a:'+k]??rot});
+  const sides=g.sides.map(x=>{const A=g.m[x.a],B=g.m[x.b],dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1;
+    let n=[-dy/l,dx/l];const e=Math.min(.05,l/100),M=[(A[0]+B[0])/2,(A[1]+B[1])/2];
+    if(g.n>2&&!inPoly([M[0]+n[0]*e,M[1]+n[1]*e],g.m))n=[-n[0],-n[1]];
+    let r=Math.atan2(dy,dx)*180/Math.PI;if(r>90)r-=180;if(r<=-90)r+=180;
+    [x.a,x.b].forEach(i=>{outDir[i][0]-=n[0];outDir[i][1]-=n[1];});return{x,A,B,dx,dy,l,n,M,r};});
+  const dirs=outDir.map(d=>{const l=Math.hypot(...d)||1;return[d[0]/l,d[1]/l];});
+  const at=(p,v,d)=>[p[0]+v[0]*d*u,p[1]+v[1]*d*u];
+  g.pts.forEach((p,i)=>txt('B'+p.id,p.n,at(g.m[i],dirs[i],3.5),2.5,'LABELS'));
+  sides.forEach(({x,A,B,dx,dy,l,n,M,r})=>{
+    const key=skey(g,x),q=r*Math.PI/180,up=[-Math.sin(q),Math.cos(q)],o=[-n[0],-n[1]],t=[dx/l,dy/l];
+    txt('C'+key,'('+x.len.toFixed(2)+')',at(at(M,n,2.3),up,-.9),2.6,'LABELS',r);
+    const v=S.riv[key];if(!v)return;const f={start:.2,end:.8}[v.al]??.5,base=[A[0]+dx*f,A[1]+dy*f],lat=+v.lat||0,road=v.style==='road';
+    if(v.t)v.t.split('|').forEach((line,j)=>txt('R'+key+':'+j,v.style==='normal'?line:[...line].join(' '),at(base,o,(road?4:7)+lat+j*4.8),3.4,'RIVERAINS',r));
+    if(road)out.push({p:[at(at(A,o,10+lat),t,-12),at(at(B,o,10+lat),t,12)],layer:'RIVERAINS'},{p:[at(A,t,-12),A],layer:'RIVERAINS'},{p:[B,at(B,t,12)],layer:'RIVERAINS'});
+    const dash=p=>out.push({p,layer:'LIMITES_DASH',dash:true});
+    if(v.dash==='a')dash([A,at(A,dirs[x.a],28)]);if(v.dash==='b')dash([B,at(B,dirs[x.b],28)]);if(v.dash==='c')dash([at(A,o,3),at(B,o,3)]);
+    if(v.v){const end=at(A,dirs[x.a],18);out.push({p:[A,end],layer:'RIVERAINS'});txt('V'+key,v.v,at(end,dirs[x.a],3),2.4,'LABELS');}
+  });
+  if(g.n>2)txt('S',fr(g.area)+' m²',[g.cx,g.cy],3.2,'LABELS');
+  return out;
 }
 
 /* fond satellite (Esri World Imagery) */
@@ -3791,18 +3821,22 @@ function path(c,pts){c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(
 const basePaint=paint,baseLabel=label;
 paint=function(){
   const on=!planMode()&&S.tab>=4;
-  if(on)label=(t,x,y,c,bg)=>{if(bg!=='#b33c08'&&bg!=='#0b6e4f')baseLabel(t,x,y,c,bg);};
-  basePaint();label=baseLabel;
+  if(on)label=(t,x,y,c,bg)=>{if(c!=='#ffd9c7'&&bg!=='#b33c08'&&bg!=='#0b6e4f')baseLabel(t,x,y,c,bg);};
+  const arc=ctx.arc;ctx.arc=function(x,y,r,a,b){if(r===5)this.rect(x-4,y-4,8,8);else arc.call(this,x,y,r,a,b);};
+  try{basePaint();}finally{ctx.arc=arc;label=baseLabel;}
   $('dbar').hidden=S.tab!==4;if(planMode())return;satellite();
   const g=geometry(),k=view().k;
   S.entities.forEach(e=>prims(e,g.P).forEach(q=>{
-    ctx.strokeStyle=ctx.fillStyle=q.col;ctx.lineWidth=e===sel?3.5:1.7;
+    ctx.setLineDash(q.dash?[7,4]:[]);ctx.strokeStyle=ctx.fillStyle=q.col;ctx.lineWidth=e===sel?3.5:1.7;
     if(q.p){const s=q.p.map(toPx);path(ctx,s);if(q.fill){ctx.globalAlpha=.25;ctx.fill();ctx.globalAlpha=1;}ctx.stroke();
       if(q.hatch){ctx.lineWidth=1;hatch(s,8).forEach(h=>{path(ctx,h);ctx.stroke();});}}
     else if(q.c){const c=toPx(q.c);ctx.beginPath();ctx.arc(c[0],c[1],q.r*k,0,7);ctx.stroke();}
     else{const c=toPx(q.at);ctx.save();ctx.translate(...c);ctx.rotate(-(q.rot||0)*Math.PI/180);ctx.font=Math.max(9,q.h*k)+'px serif';ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=3;ctx.fillText(q.t,0,0);ctx.restore();}
   }));
-  if(on)labels(g).forEach(l=>baseLabel(l.t,...toPx(l.at),'#fff',l.k==='S'?'#0b6e4f':'#b33c08'));
+  if(on)items(g).forEach(o=>{ctx.save();ctx.strokeStyle=ctx.fillStyle='#fff';ctx.lineWidth=1.5;
+    if(o.p){ctx.setLineDash(o.dash?[7,4]:[]);path(ctx,o.p.map(toPx));ctx.stroke();}
+    else{ctx.translate(...toPx(o.at));ctx.rotate(-o.rot*Math.PI/180);ctx.font=Math.max(9,o.s*scaleOf(g).u*k)+'px serif';ctx.textAlign='center';ctx.shadowColor='#000';ctx.shadowBlur=3;ctx.fillText(o.t,0,0);}ctx.restore();});
+  ctx.setLineDash([]);
   if(draft.length){ctx.strokeStyle='#38bdf8';ctx.lineWidth=2;path(ctx,draft.map(p=>toPx(g.P.f(...p))));ctx.stroke();}
   if(sel&&sel.pts.length>1)sel.pts.forEach(p=>{const s=toPx(g.P.f(...p));ctx.fillStyle='#38bdf8';ctx.fillRect(s[0]-5,s[1]-5,10,10);});
 };
@@ -3851,7 +3885,7 @@ cv.addEventListener('pointerdown',e=>{
   const take=()=>{stop(e);try{cv.setPointerCapture(e.pointerId);}catch(_){}};
   if(tool==='sel'){
     let v=sel&&sel.pts.length>1?sel.pts.findIndex(q=>{const s=toPx(g.P.f(...q));return Math.hypot(s[0]-p[0],s[1]-p[1])<14;}):-1;
-    const l=v<0&&labels(g).find(l=>{const s=toPx(l.at);return Math.abs(s[0]-p[0])<30&&Math.abs(s[1]-p[1])<12;});
+    const l=v<0&&items(g).find(l=>{if(!l.k)return false;const s=toPx(l.at);return Math.abs(s[0]-p[0])<30&&Math.abs(s[1]-p[1])<12;});
     if(l){take();push();drag={l:l.k,from:toM(p),o:S.lbl[l.k]||[0,0]};return;}
     const h=v>=0?sel:hit(p,g);sel=h||null;props();draw();
     if(h){take();push();drag={v,from:toM(p),o:h.pts.map(q=>g.P.f(...q))};}
@@ -3878,16 +3912,13 @@ document.addEventListener('keydown',e=>{
 $('jOut').onclick=()=>download(baseName()+'_details.json',snapshot(),'application/json');
 $('jIn').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());
   if(!Array.isArray(o.e)||!o.e.every(x=>Array.isArray(x.pts)&&(x.k==='text'||{poly:POLY,line:LINE,sym:SYM}[x.k]?.[x.t])))throw 0;
-  push();S.entities=o.e;S.lbl=o.l||{};sel=null;props();save();}catch(_){alert('Fichier JSON non reconnu.');}e.target.value='';};
+  push();S.entities=o.e;S.lbl=o.l||{};S.riv=o.r||{};S.txt=o.x||{};sel=null;props();save();}catch(_){alert('Fichier JSON non reconnu.');}e.target.value='';};
 
 /* feuille : coordonnées en mm, origine en haut à gauche */
-const off={dessin:[0,0],cartouche:[0,0],table:[0,0]};
+const off={dessin:[0,0],cartouche:[0,0],table:[0,0],i:{},...read('geoparcelle_off',{})};
 function sheet(){
   const g=geometry();if(g.n<3)throw new Error('Il faut au moins 3 bornes.');
-  let[w,h]=$('fmt').value==='A4'?[210,297]:[297,420];if($('ori').value==='l')[w,h]=[h,w];
-  const all=[...g.m];S.entities.forEach(e=>e.pts.forEach(p=>all.push(g.P.f(...p))));
-  const xs=all.map(p=>p[0]),ys=all.map(p=>p[1]),a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys);
-  const need=Math.max((b-a)*1000/(w-70),(d-c)*1000/(h-135)),sc=+$('ech').value||[200,500,1000,1500,2000,2500,5000,10000].find(v=>v>=need)||Math.ceil(need/5000)*5000;
+  const{w,h,a,b,c,d,sc}=scaleOf(g);
   const k=1000/sc,M=m=>[w/2+(m[0]-(a+b)/2)*k+off.dessin[0],h/2+8-(m[1]-(c+d)/2)*k+off.dessin[1]];
   const out=[],add=(grp,o)=>out.push({grp,layer:'HABILLAGE_CARTOUCHE',...o});
   const line=(grp,p,layer)=>add(grp,{p,...(layer&&{layer})}),text=(grp,t,x,y,s,extra)=>add(grp,{t:String(t),at:[x,y],s,al:'left',...extra});
@@ -3901,19 +3932,24 @@ function sheet(){
   let t=Math.round(g.area);const ha=Math.floor(t/10000),ar=Math.floor(t%10000/100),ca=t%100,two=x=>String(x).padStart(2,'0');
   text(C,'Contenance : '+two(ha)+' Ha  '+two(ar)+' A  '+two(ca)+' Ca   ('+fr(g.area)+' m²)',13,h-17,4);
   text(C,'Mappe de repérage '+v('mappe'),13,h-30,2.8);text(C,'Carte topographique '+v('carte'),13,h-25,2.8);
-  ['Annexé au P.V de bornage','du '+v('date'),'Géomètre Délégué',v('igt')].forEach((s,i)=>text(C,s,w-38,h-38+i*6,3,{al:'center'}));
+  ['Annexé au P.V de bornage','du '+v('date'),'Géomètre Délégué',v('igt')].filter(Boolean).forEach((s,i)=>text(C,s,w-38,h-38+i*6,3,{al:'center'}));
   const nice=[1,2,5,10,20,50,100,200,500,1000].filter(x=>x*k<=40).pop()||1,bx=w/2-nice*k/2,by=h-9.5;
   line(C,[[bx,by-2],[bx,by],[bx+nice*k,by],[bx+nice*k,by-2]]);text(C,nice+' m',w/2,by-1,2.6,{al:'center'});
   const P=g.m.map(M);line('dessin',[...P,P[0]],'PARCELLE');
   P.forEach((p,i)=>add('dessin',{p:[[-.6,-.6],[.6,-.6],[.6,.6],[-.6,.6],[-.6,-.6]].map(q=>[p[0]+q[0],p[1]+q[1]]),layer:'BORNES'}));
-  g.sides.forEach(s=>{const A=P[s.a],B=P[s.b];let r=Math.atan2(A[1]-B[1],B[0]-A[0])*180/Math.PI;if(r>90)r-=180;if(r<-90)r+=180;
-    const q=r*Math.PI/180;text('dessin','('+s.len.toFixed(2)+')',(A[0]+B[0])/2-Math.sin(q)*2,(A[1]+B[1])/2-Math.cos(q)*2,2.6,{al:'center',rot:r,layer:'LABELS'});});
-  labels(g).forEach(l=>text('dessin',l.t,...M(l.at),l.k==='S'?3.2:2.5,{al:'center',layer:'LABELS'}));
-  S.entities.forEach(e=>prims(e,g.P).forEach(q=>add('dessin',q.p?{p:q.p.map(M),layer:q.layer,hatch:q.hatch}:q.c?{c:M(q.c),r:q.r*k,layer:q.layer}:{t:q.t,at:M(q.at),s:Math.max(1.8,q.h*k),al:'center',rot:q.rot,layer:q.layer})));
+  items(g).forEach(o=>add('dessin',o.p?{p:o.p.map(M),layer:o.layer,dash:o.dash}:{k:o.k,t:o.t,at:M(o.at),s:o.s,al:'center',rot:o.rot,layer:o.layer}));
+  S.entities.forEach(e=>prims(e,g.P).forEach(q=>add('dessin',q.p?{e,p:q.p.map(M),layer:q.layer,hatch:q.hatch,dash:q.dash}:q.c?{e,c:M(q.c),r:q.r*k,layer:q.layer}:{e,t:q.t,at:M(q.at),s:Math.max(1.8,q.h*k),al:'center',rot:q.rot,layer:q.layer})));
   const tx=13+off.table[0],ty=h-48-g.n*4+off.table[1];
   [['Borne','X','Y'],...g.pts.map(p=>[p.n,fmtC(p.x),fmtC(p.y)])].forEach((r,i)=>{const y=ty+i*4;line('table',[[tx,y],[tx+52,y]]);r.forEach((s,j)=>text('table',s,tx+1+[0,12,32][j],y+3,2.4));});
   line('table',[[tx,ty+(g.n+1)*4],[tx+52,ty+(g.n+1)*4]]);[0,11,31,52].forEach(x=>line('table',[[tx+x,ty],[tx+x,ty+(g.n+1)*4]]));
-  out.forEach(o=>{if(o.grp==='cartouche'){const s=q=>[q[0]+off.cartouche[0],q[1]+off.cartouche[1]];if(o.p)o.p=o.p.map(s);else o.at=s(o.at);}});
+  // croix de coordonnées, sur des valeurs rondes exactes
+  const crs=crsOf([g.cx,g.cy],g.P),val=v=>geo()?fmtC(v):String(Math.round(v)),Q=[w-27+(off.croix?.[0]||0),h*.45+(off.croix?.[1]||0)];
+  line('croix',[[Q[0]-12,Q[1]],[Q[0],Q[1]],[Q[0],Q[1]-12]]);
+  text('croix',val(crs[0]),Q[0]-13,Q[1]+1,2.8,{al:'right',k:'XX'});text('croix',val(crs[1]),Q[0]+1,Q[1]-13,2.8,{rot:90,k:'XY'});
+  if(!off.croix)off.croix=[0,0];
+  let i=0;out.forEach(o=>{if(o.grp!=='cartouche')return;if(o.t!==undefined){o.k='H'+i++;o.t=S.txt[o.k]??o.t;}
+    const i2=off.i[o.k]||[0,0],s=q=>[q[0]+off.cartouche[0]+i2[0],q[1]+off.cartouche[1]+i2[1]];if(o.p)o.p=o.p.map(s);else o.at=s(o.at);});
+  out.forEach(o=>{if(o.k&&S.lbl['a:'+o.k]!==undefined)o.rot=S.lbl['a:'+o.k];});
   const inv=p=>[(p[0]-off.dessin[0]-w/2)/k+(a+b)/2,(h/2+8+off.dessin[1]-p[1])/k+(c+d)/2];
   return{w,h,out,k,sc,inv,g};
 }
@@ -3923,48 +3959,95 @@ function preview(){
   const z=Math.min((innerWidth-20)/s.w,(innerHeight-90)/s.h);c.width=s.w*z*2;c.height=s.h*z*2;c.style.width=s.w*z+'px';c.style.height=s.h*z+'px';
   const x=c.getContext('2d');
   const render=()=>{s=sheet();x.setTransform(2*z,0,0,2*z,0,0);x.fillStyle='#fff';x.fillRect(0,0,s.w,s.h);x.strokeStyle=x.fillStyle='#000';x.lineWidth=.2;
-    s.out.forEach(o=>{if(o.p){path(x,o.p);x.stroke();if(o.hatch)hatch(o.p,1.5).forEach(q=>{path(x,q);x.stroke();});}else if(o.c){x.beginPath();x.arc(...o.c,o.r,0,7);x.stroke();}
+    s.out.forEach(o=>{x.setLineDash(o.dash?[2,1]:[]);if(o.p){path(x,o.p);x.stroke();if(o.hatch)hatch(o.p,1.5).forEach(q=>{path(x,q);x.stroke();});}else if(o.c){x.beginPath();x.arc(...o.c,o.r,0,7);x.stroke();}
       else{x.save();x.translate(...o.at);x.rotate(-(o.rot||0)*Math.PI/180);x.font=o.s+'px "Bookman Old Style",serif';x.textAlign=o.al;x.fillText(o.t,0,0);x.restore();}});};
-  let d=null;
-  c.onpointerdown=e=>{const p=[e.offsetX/z,e.offsetY/z];let best=null,m=8;s.out.forEach(o=>{if(o.grp)(o.p||[o.at||o.c]).forEach(q=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1]);if(l<m){m=l;best=o.grp;}});});d=best&&{g:best,p};if(d)c.setPointerCapture(e.pointerId);};
-  c.onpointermove=e=>{if(!d)return;const p=[e.offsetX/z,e.offsetY/z];off[d.g]=[off[d.g][0]+p[0]-d.p[0],off[d.g][1]+p[1]-d.p[1]];d.p=p;render();};
-  c.onpointerup=c.onpointercancel=()=>d=null;
+  let d=null,mode='move';
+  const done=()=>{write('geoparcelle_off',off);save();render();};
+  const find=p=>[...s.out].reverse().find(o=>{if(o.t===undefined)return false;x.font=o.s+'px serif';const W=x.measureText(o.t).width,a=(o.rot||0)*Math.PI/180,dx=p[0]-o.at[0],dy=p[1]-o.at[1],X=dx*Math.cos(a)-dy*Math.sin(a),Y=dx*Math.sin(a)+dy*Math.cos(a),x0=o.al==='center'?-W/2:o.al==='right'?-W:0;return X>x0-1&&X<x0+W+1&&Y>-o.s-1&&Y<1.5;})
+    ||s.out.find(o=>(o.p||o.c)&&(o.p||[o.c]).some((q,i,l)=>i?near(p,l[i-1],q)<2:o.c&&Math.hypot(q[0]-p[0],q[1]-p[1])<o.r+1));
+  const edit=o=>{if(!o||o.t===undefined)return;const R=o.k&&o.k[0]==='R'?o.k.slice(1).split(':'):null;
+    const v=prompt('Nouveau texte (vide = texte automatique)',R?S.riv[R[0]].t:o.t);if(v===null)return;push();
+    if(o.e)o.e.text=v;else if(R)S.riv[R[0]].t=v;else if(v)S.txt[o.k]=v;else delete S.txt[o.k];done();};
+  const world=p=>crsOf(s.inv(p),s.g.P);
+  c.ondblclick=e=>edit(find([e.offsetX/z,e.offsetY/z]));
+  c.onpointerdown=e=>{const p=[e.offsetX/z,e.offsetY/z],o=find(p);
+    if(mode==='text'){const t=prompt('Texte');if(t){push();S.entities.push({k:'text',t:'',pts:[world(p)],text:t,size:3.2*s.sc/1000,rot:0});done();}mode='move';return;}
+    if(mode==='sep'){push();S.entities.push({k:'line',t:'sep',pts:[world(p),world([p[0]+30,p[1]])],text:'',size:2,rot:0});done();mode='move';return;}
+    if(mode==='rot'){mode='move';if(o?.t===undefined)return;const v=prompt('Angle en degrés (sens anti-horaire, vide = automatique)',Math.round((o.rot||0)*10)/10);if(v===null)return;
+      const n=v.trim()===''?undefined:parseFloat(v.replace(',','.'));if(Number.isNaN(n))return;push();
+      if(o.e)o.e[o.e.k==='text'||o.e.k==='sym'?'rot':'trot']=n||0;else if(n===undefined)delete S.lbl['a:'+o.k];else S.lbl['a:'+o.k]=n;return done();}
+    if(mode==='edit'){mode='move';return edit(o);}
+    if(mode==='del'){if(o?.e){push();S.entities=S.entities.filter(q=>q!==o.e);done();}else if(o?.k?.[0]==='R'){push();S.riv[o.k.slice(1).split(':')[0]].t='';done();}mode='move';return;}
+    if(!o||!o.grp)return;
+    let end=-1;if(o.e?.t==='sep')end=o.p.findIndex(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<3);
+    d={o,e:o.e,p,end};c.setPointerCapture(e.pointerId);};
+  c.onpointermove=e=>{if(!d)return;const p=[e.offsetX/z,e.offsetY/z],dx=p[0]-d.p[0],dy=p[1]-d.p[1];if(!dx&&!dy)return;d.p=p;if(!d.moved){push();d.moved=1;}
+    const{o}=d;
+    if(d.e)d.e.pts=d.e.pts.map((q,i)=>{if(d.end>=0&&i!==d.end)return q;const m=s.g.P.f(...q);return crsOf([m[0]+dx/s.k,m[1]-dy/s.k],s.g.P);});
+    else if(o.grp==='dessin'&&o.k&&!o.k.startsWith('X')){const v=S.lbl[o.k]||[0,0];S.lbl[o.k]=[v[0]+dx/s.k,v[1]-dy/s.k];}
+    else if(o.grp==='cartouche'&&o.k){const v=off.i[o.k]||[0,0];off.i[o.k]=[v[0]+dx,v[1]+dy];}
+    else off[o.grp]=[off[o.grp][0]+dx,off[o.grp][1]+dy];
+    render();};
+  c.onpointerup=c.onpointercancel=()=>{if(d?.moved)done();d=null;};
+  [['+ Texte','text'],['Modifier','edit'],['Pivoter','rot'],['Séparateur --','sep'],['Supprimer','del']].forEach(([n,m])=>bar.append(el('button',{textContent:n,onclick:()=>mode=m})));
+  bar.append(el('button',{textContent:'DXF',onclick:()=>$('bDxf').click()}));
   const pdf=()=>{if(!window.jspdf)return alert('jsPDF non chargé : vérifiez la connexion.');
     const D=new window.jspdf.jsPDF({unit:'mm',format:$('fmt').value.toLowerCase(),orientation:$('ori').value});D.setFont('times','normal');D.setLineWidth(.2);
     const seg=p=>{for(let i=1;i<p.length;i++)D.line(...p[i-1],...p[i]);};
-    s.out.forEach(o=>{if(o.p){seg(o.p);if(o.hatch)hatch(o.p,1.5).forEach(seg);}else if(o.c)D.circle(...o.c,o.r);
+    s.out.forEach(o=>{D.setLineDashPattern(o.dash?[2,1]:[],0);if(o.p){seg(o.p);if(o.hatch)hatch(o.p,1.5).forEach(seg);}else if(o.c)D.circle(...o.c,o.r);
       else{D.setFontSize(o.s*2.835);const a=(o.rot||0)*Math.PI/180,dx=D.getTextWidth(o.t)*(o.al==='center'?.5:o.al==='right'?1:0);D.text(o.t,o.at[0]-dx*Math.cos(a),o.at[1]+dx*Math.sin(a),{angle:o.rot||0});}});
     D.save(baseName()+'_1-'+s.sc+'.pdf');};
-  bar.append(el('button',{className:'pri',textContent:'Télécharger le PDF',onclick:pdf}),el('button',{textContent:'Fermer',onclick:()=>box.remove()}));
+  bar.append(el('button',{className:'pri',textContent:'Télécharger le PDF',onclick:pdf}),el('button',{textContent:'Fermer',onclick:()=>{box.remove();sides();}}));
   box.append(bar,c);document.body.append(box);render();
 }
 $('bPv').onclick=preview;
+$('prop').closest('.panel').insertAdjacentHTML('beforeend','<h2>Riverains et cotes par côté</h2><p class="note">« | » = nouvelle ligne. Décalages en mm sur la feuille.</p><div id="riv"></div>');
+function sides(){
+  const g=geometry(),box=$('riv');box.textContent='';if(g.n<3)return;const{u}=scaleOf(g);
+  g.sides.forEach(x=>{const key=skey(g,x),v=S.riv[key]||{},det=el('details',{},el('summary',{textContent:g.pts[x.a].n+' → '+g.pts[x.b].n+(v.t?' : '+v.t:'')}));
+    const row=(n,i)=>det.append(el('label',{className:'fl'},el('span',{textContent:n}),i));
+    const set=(p,val)=>{push();S.riv[key]={style:'normal',al:'center',...S.riv[key],[p]:val};save();};
+    const inp=(n,p,type='text')=>{const i=el('input',{type,value:v[p]||''});i.onchange=()=>set(p,i.value);row(n,i);};
+    const pick=(n,p,o)=>{const i=el('select');o.forEach(([a,b])=>i.append(el('option',{value:a,textContent:b})));i.value=v[p]||o[0][0];i.onchange=()=>set(p,i.value);row(n,i);};
+    inp('Riverain','t');pick('Style','style',[['normal','Herts / texte'],['spaced','Titre foncier (espacé)'],['road','Piste / route']]);
+    pick('Alignement','al',[['center','Centre'],['start','Début'],['end','Fin']]);inp('Décalage latéral','lat','number');
+    pick('Tirets','dash',[['','Aucun'],['a','Au début'],['b','À la fin'],['c','Le long']]);inp('Repère V.(Bx)','v');
+    [['Cote','C'+key],['Borne '+g.pts[x.a].n,'B'+g.pts[x.a].id]].forEach(([n,k])=>['dx','dy'].forEach((a,j)=>{
+      const i=el('input',{type:'number',step:.5,value:+((S.lbl[k]?.[j]||0)/u).toFixed(1)});i.onchange=()=>{push();const q=[...(S.lbl[k]||[0,0])];q[j]=(+i.value||0)*u;S.lbl[k]=q;save();};row(n+' '+a+' (mm)',i);}));
+    box.append(det);});
+}
+nb.onclick=()=>{setTab(4);sides();};
 
 /* DXF : le fichier d'origine + détails et habillage */
 const baseDXF=buildDXF;
 buildDXF=function(){
-  let t=baseDXF();const s=sheet(),P=s.g.P;
+  let t=baseDXF();if(geometry().n<3)return t;const s=sheet(),P=s.g.P;
   let h=parseInt(t.match(/\$HANDSEED\s+5\s+([0-9A-F]+)/)[1],16);const out=[];
   const w=(...a)=>{for(let i=0;i<a.length;i+=2)out.push(String(a[i]).padStart(3),String(a[i+1]));};
   const hd=(type,layer)=>w(0,type,5,(h++).toString(16).toUpperCase(),330,'17',100,'AcDbEntity',8,layer);
   const f=v=>v.toFixed(geo()?9:4),xy=m=>{const q=crsOf(m,P);return[f(q[0]),f(q[1])];};
   const uni=v=>String(v).replace(/[\r\n]/g,' ').replace(/[^\x20-\x7e]/g,c=>'\\U+'+c.charCodeAt(0).toString(16).toUpperCase().padStart(4,'0'));
-  const U=1/(geo()?P.ky:1);
+  const U=1/(geo()?P.ky:1),mc=document.createElement('canvas').getContext('2d');
   const emit=q=>{
-    if(q.p){hd('LWPOLYLINE',q.layer);w(100,'AcDbPolyline',90,q.p.length,70,0);q.p.forEach(m=>{const[x,y]=xy(m);w(10,x,20,y);});
-      if(q.hatch){const sp=1.5*U,o=sp*Math.SQRT1_2;hd('HATCH',q.layer);w(100,'AcDbHatch',10,0,20,0,30,0,210,0,220,0,230,1,2,'ANSI31',70,0,71,0,91,1,92,3,72,0,73,1,93,q.p.length-1);
+    if(q.p){hd('LWPOLYLINE',q.layer);if(q.dash)w(6,'DASHED',48,f(2*s.sc/1000*U));w(100,'AcDbPolyline',90,q.p.length,70,0);q.p.forEach(m=>{const[x,y]=xy(m);w(10,x,20,y);});
+      if(q.hatch){const sp=1.5*s.sc/1000*U,o=sp*Math.SQRT1_2;hd('HATCH',q.layer);w(100,'AcDbHatch',10,0,20,0,30,0,210,0,220,0,230,1,2,'ANSI31',70,0,71,0,91,1,92,3,72,0,73,1,93,q.p.length-1);
         q.p.slice(0,-1).forEach(m=>{const[x,y]=xy(m);w(10,x,20,y);});w(97,0,75,0,76,1,52,0,41,f(sp/3.175),77,0,78,1,53,45,43,0,44,0,45,f(-o),46,f(o),79,0,98,0);}}
     else if(q.c){const[x,y]=xy(q.c);hd('CIRCLE',q.layer);w(100,'AcDbCircle',10,x,20,y,30,0,40,f(q.r*U));}
-    else{const[x,y]=xy(q.at);hd('TEXT',q.layer);w(100,'AcDbText',10,x,20,y,30,0,40,f(q.h*U),1,uni(q.t),50,q.rot||0,72,1,11,x,21,y,31,0,100,'AcDbText');}
+    else if(String(q.t).trim()){ // largeur imposée (Fit) : même encombrement que dans le PDF
+      const ms=q.h*s.k,a=(q.rot||0)*Math.PI/180,c=Math.cos(a),n=Math.sin(a);mc.font='100px "Times New Roman",Times,serif';
+      const W=mc.measureText(q.t).width/100*ms/s.k,off=q.al==='center'?.5:q.al==='right'?1:0,p=[q.at[0]-c*W*off,q.at[1]-n*W*off];
+      const[x,y]=xy(p),[x2,y2]=xy([p[0]+c*W,p[1]+n*W]);
+      hd('TEXT',q.layer);w(100,'AcDbText',10,x,20,y,30,0,40,f(.68*q.h*U),1,uni(q.t),50,q.rot||0,72,5,11,x2,21,y2,31,0,100,'AcDbText');}
   };
-  S.entities.forEach(e=>prims(e,P).forEach(emit));
-  s.out.filter(o=>o.layer==='HABILLAGE_CARTOUCHE'&&o.grp!=='dessin').forEach(o=>emit(o.p?{p:o.p.map(s.inv),layer:o.layer}:{t:o.t,at:s.inv(o.at),h:o.s/s.k,layer:o.layer}));
+  s.out.forEach(o=>emit(o.p?{p:o.p.map(s.inv),layer:o.layer,hatch:o.hatch,dash:o.dash}:o.c?{c:s.inv(o.c),r:o.r/s.k,layer:o.layer}:{t:o.t,at:s.inv(o.at),h:o.s/s.k,rot:o.rot,al:o.al,layer:o.layer}));
+  t=t.replace(/(\n {0,2}2\r?\nContinuous\r?\n(?:(?! {0,2}0\r?\n)[^\n]*\n[^\n]*\n)*)/,(m)=>m+['  0','LTYPE','  5',(h++).toString(16).toUpperCase(),'330','2','100','AcDbSymbolTableRecord','100','AcDbLinetypeTableRecord','  2','DASHED',' 70','0','  3','Dashed',' 72','65',' 73','2',' 40','1.5',' 49','1.0',' 74','0',' 49','-0.5',' 74','0',''].join('\n'));
   const rec=t.match(/ {0,2}0\r?\nLAYER\r?\n(?:(?! {0,2}0\r?\n)[^\n]*\n[^\n]*\n)*? {0,2}2\r?\nPARCELLE\r?\n(?:(?! {0,2}0\r?\n)[^\n]*\n[^\n]*\n)*/);
   if(!rec)throw new Error('Table des calques introuvable dans le modèle DXF.');
   const layers=Object.entries(ACI).map(([n,col])=>rec[0].replace(/(\n {0,2}5\r?\n)[0-9A-F]+/,(m,a)=>a+(h++).toString(16).toUpperCase()).replace('PARCELLE',n).replace(/(\n {0,1}62\r?\n\s*)\d+/,(m,a)=>a+col)).join('');
   t=t.replace(rec[0],rec[0]+layers);
   t=t.replace(/(\$HANDSEED\r?\n\s*5\r?\n)[0-9A-F]+/,(m,a)=>a+h.toString(16).toUpperCase());
-  return t.replace(/(\r?\nENTITIES\r?\n)/,m=>m+out.join('\n')+'\n');
+  t=t.replace(/(AcDbTextStyleTableRecord\r?\n(?:[^\n]*\n[^\n]*\n)*? {0,2}3\r?\n)[^\r\n]*/,(m,a)=>a+'times.ttf');
+  return t.replace(/(\nENTITIES\r?\n)[\s\S]*?( {0,2}0\r?\nENDSEC)/,(m,a,z)=>a+out.join('\n')+'\n'+z);
 };
 setD('sel');
 })();
