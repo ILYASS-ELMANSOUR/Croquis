@@ -3772,12 +3772,14 @@ function items(g){ // bornes, cotes, riverains, repères : mêmes positions à l
     [x.a,x.b].forEach(i=>{outDir[i][0]-=n[0];outDir[i][1]-=n[1];});return{x,A,B,dx,dy,l,n,M,r};});
   const dirs=outDir.map(d=>{const l=Math.hypot(...d)||1;return[d[0]/l,d[1]/l];});
   const at=(p,v,d)=>[p[0]+v[0]*d*u,p[1]+v[1]*d*u];
-  g.pts.forEach((p,i)=>txt('B'+p.id,p.n,at(g.m[i],dirs[i],3.5),2.5,'LABELS'));
+  g.pts.forEach((p,i)=>{const V=g.m[i];let d=[-dirs[i][0],-dirs[i][1]];if(!inPoly([V[0]+d[0]*u*.5,V[1]+d[1]*u*.5],g.m))d=dirs[i];
+    const q=at(V,d,3.6);txt('B'+p.id,p.n,[q[0],q[1]-.9*u],2.5,'LABELS');});
   sides.forEach(({x,A,B,dx,dy,l,n,M,r})=>{
     const key=skey(g,x),q=r*Math.PI/180,up=[-Math.sin(q),Math.cos(q)],o=[-n[0],-n[1]],t=[dx/l,dy/l];
     txt('C'+key,'('+x.len.toFixed(2)+')',at(at(M,n,2.3),up,-.9),2.6,'LABELS',r);
     const v=S.riv[key];if(!v)return;const f={start:.2,end:.8}[v.al]??.5,base=[A[0]+dx*f,A[1]+dy*f],lat=+v.lat||0,road=v.style==='road';
-    if(v.t)v.t.split('|').forEach((line,j)=>txt('R'+key+':'+j,v.style==='normal'?line:[...line].join(' '),at(base,o,(road?4:7)+lat+j*4.8),3.4,'RIVERAINS',r));
+    const rows=(v.t?v.t.split('|').map((t,j)=>[t,j]):[]).concat(v.men?[[v.men,'m']]:[]),flip=o[0]*up[0]+o[1]*up[1]>0;
+    rows.forEach(([t,id],j)=>txt('R'+key+':'+id,id==='m'||v.style==='normal'?t:[...t].join(' '),at(base,o,(road?4:7)+lat+(flip?rows.length-1-j:j)*4.8),3.4,'RIVERAINS',r));
     if(road)out.push({p:[at(at(A,o,10+lat),t,-12),at(at(B,o,10+lat),t,12)],layer:'RIVERAINS'},{p:[at(A,t,-12),A],layer:'RIVERAINS'},{p:[B,at(B,t,12)],layer:'RIVERAINS'});
     const dash=p=>out.push({p,layer:'LIMITES_DASH',dash:true});
     if(v.dash==='a')dash([A,at(A,dirs[x.a],28)]);if(v.dash==='b')dash([B,at(B,dirs[x.b],28)]);if(v.dash==='c')dash([at(A,o,3),at(B,o,3)]);
@@ -3966,8 +3968,8 @@ function preview(){
   const find=p=>[...s.out].reverse().find(o=>{if(o.t===undefined)return false;x.font=o.s+'px serif';const W=x.measureText(o.t).width,a=(o.rot||0)*Math.PI/180,dx=p[0]-o.at[0],dy=p[1]-o.at[1],X=dx*Math.cos(a)-dy*Math.sin(a),Y=dx*Math.sin(a)+dy*Math.cos(a),x0=o.al==='center'?-W/2:o.al==='right'?-W:0;return X>x0-1&&X<x0+W+1&&Y>-o.s-1&&Y<1.5;})
     ||s.out.find(o=>(o.p||o.c)&&(o.p||[o.c]).some((q,i,l)=>i?near(p,l[i-1],q)<2:o.c&&Math.hypot(q[0]-p[0],q[1]-p[1])<o.r+1));
   const edit=o=>{if(!o||o.t===undefined)return;const R=o.k&&o.k[0]==='R'?o.k.slice(1).split(':'):null;
-    const v=prompt('Nouveau texte (vide = texte automatique)',R?S.riv[R[0]].t:o.t);if(v===null)return;push();
-    if(o.e)o.e.text=v;else if(R)S.riv[R[0]].t=v;else if(v)S.txt[o.k]=v;else delete S.txt[o.k];done();};
+    const v=prompt('Nouveau texte (vide = texte automatique)',R?S.riv[R[0]][R[1]==='m'?'men':'t']:o.t);if(v===null)return;push();
+    if(o.e)o.e.text=v;else if(R)S.riv[R[0]][R[1]==='m'?'men':'t']=v;else if(v)S.txt[o.k]=v;else delete S.txt[o.k];done();};
   const world=p=>crsOf(s.inv(p),s.g.P);
   c.ondblclick=e=>edit(find([e.offsetX/z,e.offsetY/z]));
   c.onpointerdown=e=>{const p=[e.offsetX/z,e.offsetY/z],o=find(p);
@@ -3977,7 +3979,7 @@ function preview(){
       const n=v.trim()===''?undefined:parseFloat(v.replace(',','.'));if(Number.isNaN(n))return;push();
       if(o.e)o.e[o.e.k==='text'||o.e.k==='sym'?'rot':'trot']=n||0;else if(n===undefined)delete S.lbl['a:'+o.k];else S.lbl['a:'+o.k]=n;return done();}
     if(mode==='edit'){mode='move';return edit(o);}
-    if(mode==='del'){if(o?.e){push();S.entities=S.entities.filter(q=>q!==o.e);done();}else if(o?.k?.[0]==='R'){push();S.riv[o.k.slice(1).split(':')[0]].t='';done();}mode='move';return;}
+    if(mode==='del'){if(o?.e){push();S.entities=S.entities.filter(q=>q!==o.e);done();}else if(o?.k?.[0]==='R'){push();const[K,I]=o.k.slice(1).split(':');S.riv[K][I==='m'?'men':'t']='';done();}mode='move';return;}
     if(!o||!o.grp)return;
     let end=-1;if(o.e?.t==='sep')end=o.p.findIndex(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<3);
     d={o,e:o.e,p,end};c.setPointerCapture(e.pointerId);};
@@ -4009,7 +4011,7 @@ function sides(){
     const set=(p,val)=>{push();S.riv[key]={style:'normal',al:'center',...S.riv[key],[p]:val};save();};
     const inp=(n,p,type='text')=>{const i=el('input',{type,value:v[p]||''});i.onchange=()=>set(p,i.value);row(n,i);};
     const pick=(n,p,o)=>{const i=el('select');o.forEach(([a,b])=>i.append(el('option',{value:a,textContent:b})));i.value=v[p]||o[0][0];i.onchange=()=>set(p,i.value);row(n,i);};
-    inp('Riverain','t');pick('Style','style',[['normal','Herts / texte'],['spaced','Titre foncier (espacé)'],['road','Piste / route']]);
+    inp('Riverain','t');pick('Mention','men',[['','Rien'],['(A)','(A)'],['(P)','(P)']]);pick('Style','style',[['normal','Herts / texte'],['spaced','Titre foncier (espacé)'],['road','Piste / route']]);
     pick('Alignement','al',[['center','Centre'],['start','Début'],['end','Fin']]);inp('Décalage latéral','lat','number');
     pick('Tirets','dash',[['','Aucun'],['a','Au début'],['b','À la fin'],['c','Le long']]);inp('Repère V.(Bx)','v');
     [['Cote','C'+key],['Borne '+g.pts[x.a].n,'B'+g.pts[x.a].id]].forEach(([n,k])=>['dx','dy'].forEach((a,j)=>{
@@ -4017,6 +4019,42 @@ function sides(){
     box.append(det);});
 }
 nb.onclick=()=>{setTab(4);sides();};
+function cleanRiv(text){
+  let men='';const lines=[];
+  text.split('\n').forEach(l=>{const m=l.match(/\(\s*([AP])\s*\)/i);if(m)men='('+m[1].toUpperCase()+')';
+    if(/[eé]chelle|croquis|contenance|annex|mappe|carte|g[eé]om|propri|quisition|commune|douar|province/i.test(l))return;
+    let t=l.replace(/\([^)]*\)/g,' ').replace(/\b[vV]\s*\.?\s*B\s*\d+|\bB\s?\d{1,2}\b|\bEX\b/g,' ').replace(/[^\p{L}\p{N}\/.' -]/gu,' ').trim();
+    const w=t.split(/\s+/);if(w.filter(x=>x.length===1).length>w.length*.6)t=t.split(/\s{2,}/).map(x=>x.replace(/\s/g,'')).join(' ');
+    t=t.replace(/\s+/g,' ');if((t.match(/\p{L}{3,}/u)||/[TR]\s?\d{3,}/.test(t))&&!/^[\d. ]+$/.test(t))lines.push(t);});
+  return{t:lines.join('|'),men};
+}
+async function readRiv(){
+  const g=geometry();if(!S.base||!S.T||g.n<3)return alert('Chargez le plan, saisissez les bornes et faites le calage (étape 3) avant la lecture.');
+  if(!window.Tesseract)return alert('Tesseract.js non chargé (connexion internet requise).');
+  const[a,d,b,e,c,f]=S.T.met,det=a*e-b*d,px=([X,Y])=>[(e*(X-c)-b*(Y-f))/det,(a*(Y-f)-d*(X-c))/det],P=g.m.map(px),found={};let w;
+  try{
+    w=await Tesseract.createWorker('eng',1);await w.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});
+    for(const[i,x]of g.sides.entries()){
+      busy('Lecture des riverains '+(i+1)+' / '+g.sides.length);
+      const A=P[x.a],B=P[x.b],L=Math.hypot(B[0]-A[0],B[1]-A[1]),M=[(A[0]+B[0])/2,(A[1]+B[1])/2];
+      let ang=Math.atan2(B[1]-A[1],B[0]-A[0]);if(ang>Math.PI/2+1e-3)ang-=Math.PI;if(ang<=-Math.PI/2+1e-3)ang+=Math.PI;
+      let n=[-Math.sin(ang),Math.cos(ang)];if(inPoly([M[0]+n[0]*2,M[1]+n[1]*2],P))n=[-n[0],-n[1]];
+      const D=S.base.width*.17,gap=S.base.width*.006,C=[M[0]+n[0]*(gap+D/2),M[1]+n[1]*(gap+D/2)],W=Math.max(L,D),k=Math.min(4,2200/W);
+      let best=null,score=-1;
+      for(const turn of Math.abs(Math.abs(ang)-Math.PI/2)<.6?[0,Math.PI]:[0]){
+      const cn=newCanvas(W*k+40,D*k+40),q=cn.getContext('2d');q.fillStyle='#fff';q.fillRect(0,0,cn.width,cn.height);
+      q.beginPath();q.rect(20,20,W*k,D*k);q.clip();q.translate(cn.width/2,cn.height/2);q.scale(k,k);q.rotate(turn-ang);q.translate(-C[0],-C[1]);q.drawImage(S.base,0,0);
+      const r=cleanRiv((await w.recognize(cn)).data.text);
+      const n2=(r.t.match(/(?<!\p{L})\p{Lu}?\p{Ll}{2,}(?!\p{L})/gu)||[]).join('').length+(r.men?4:0);if(n2>score){score=n2;best=r;}}
+      if(score>2)found[skey(g,x)]=best;
+    }
+    push();Object.entries(found).forEach(([key,r])=>{const v=S.riv[key]||{};if(v.t)return;
+      S.riv[key]={al:'center',...v,t:r.t,men:r.men,style:/piste|route/i.test(r.t)?'road':/^[TR]\s?\d/.test(r.t)?'spaced':'normal'};});
+    save();sides();alert(Object.keys(found).length+' côté(s) avec du texte lu. Vérifiez et corrigez chaque nom : l’OCR peut se tromper.');
+  }catch(err){alert('Lecture impossible : '+(err.message||err));}
+  finally{busy();if(w)w.terminate();}
+}
+$('riv').before(el('button',{textContent:'Lire les riverains sur le plan (OCR)',onclick:readRiv}));
 
 /* DXF : le fichier d'origine + détails et habillage */
 const baseDXF=buildDXF;
